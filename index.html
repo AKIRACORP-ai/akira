@@ -9,7 +9,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="AKIRA — T-shirt collector Eleven All Stars 2" />
 <meta property="og:description" content="France vs Angleterre · event Parc des Princes. Neufs, S/M/L, envoi 24h. eBay · Vinted · Leboncoin." />
-<meta property="og:image" content="https://akiracorp-ai.github.io/akira/tshirt-blanc-porte.jpg" />
+<meta property="og:image" content="https://akiracorp-ai.github.io/akira/noir-dos.jpg" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -130,7 +130,14 @@
     will-change: transform;
   }
   .slide { flex: 0 0 100%; width: 100%; height: 100%; }
-  .slide img { width: 100%; height: 100%; object-fit: cover; object-position: center 24%; display: block; pointer-events: none; }
+  /* les photos produit (noir) sont déjà au format 4/5 : rien n'est rogné.
+     les photos portées sont plus étroites → on recadre sur le buste, pas sur le visage. */
+  .slide img {
+    width: 100%; height: 100%;
+    object-fit: cover; object-position: center 38%;
+    display: block; pointer-events: none; background: #0d0d11;
+  }
+  .slide img.produit { object-position: center center; }
 
   .hero .glow {
     position: absolute; inset: -2px; z-index: 2; pointer-events: none;
@@ -268,9 +275,11 @@
       <span class="tag-corner">Collector</span>
       <div class="carousel" id="carousel">
         <div class="track" id="track">
-          <div class="slide"><img src="tshirt-blanc-porte.jpg" width="640" height="800" alt="T-shirt blanc Eleven All Stars 2 France vs Angleterre porté, trophée imprimé sur la face avant." /></div>
-          <div class="slide"><img src="promo-michou.jpg" width="640" height="800" loading="lazy" alt="Michou portant le t-shirt blanc Eleven All Stars 2 en studio." /></div>
-          <div class="slide"><img src="promo-pfut.jpg" width="640" height="800" loading="lazy" alt="Pfut portant le t-shirt blanc Eleven All Stars 2." /></div>
+          <div class="slide"><img class="produit" src="noir-face.jpg" width="1080" height="1350" alt="T-shirt noir Eleven All Stars 2, logo Eleven All Stars II brodé sur la face avant." /></div>
+          <div class="slide"><img class="produit" src="noir-dos.jpg" width="1080" height="1350" loading="lazy" alt="Dos du t-shirt noir : roster complet des créateurs avec leurs numéros, 24 mai 2026, Parc des Princes." /></div>
+          <div class="slide"><img src="tshirt-blanc-porte.jpg" width="430" height="681" loading="lazy" alt="T-shirt blanc Eleven All Stars 2 France vs Angleterre porté, trophée imprimé sur la face avant." /></div>
+          <div class="slide"><img src="promo-michou.jpg" width="387" height="516" loading="lazy" alt="Michou portant le t-shirt blanc Eleven All Stars 2 en studio." /></div>
+          <div class="slide"><img src="promo-pfut.jpg" width="387" height="516" loading="lazy" alt="Pfut portant le t-shirt blanc Eleven All Stars 2." /></div>
         </div>
       </div>
       <span class="glow" aria-hidden="true"></span>
@@ -278,6 +287,8 @@
         <button type="button" aria-label="Photo 1" aria-current="true"></button>
         <button type="button" aria-label="Photo 2" aria-current="false"></button>
         <button type="button" aria-label="Photo 3" aria-current="false"></button>
+        <button type="button" aria-label="Photo 4" aria-current="false"></button>
+        <button type="button" aria-label="Photo 5" aria-current="false"></button>
       </div>
     </figure>
 
