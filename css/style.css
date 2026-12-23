@@ -1,5 +1,3 @@
-/* Hallmark · v2.0.0 · theme: custom · idea: "Le portfolio est une corde à linge : chaque projet est un vrai tissu simulé, chaque texte une étiquette." · vibe: "dehors, au vent, franc, coloré, joueur" · genre: playful · hero: un drap rouge AKIRA qui se déroule, l'étiquette à côté · nav: mot-marque et deux volets · footer: aucun, la corde finit sur une pince libre · job: contact · signature: les tissus qu'on attrape · paper: ciel calculé · accent: rouge oklch(0.45 0.18 22) · display: Boldonse · body: Hanken Grotesk · posture: full-palette · axes: mid/grotesk-heavy/chromatic-red */
-/* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V5 · weakest: H, le tissu et l'étiquette se disputaient l'écran ; une seule étiquette par écran, toujours du même côté que le vide */
 @font-face { font-family: "Boldonse"; src: url("../polices/boldonse.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Hanken Grotesk"; src: url("../polices/hanken.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 

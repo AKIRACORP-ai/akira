@@ -1,6 +1,6 @@
 # AKIRA
 
-> Portfolio d'AKIRA (@akira.corps), basé à Paris. Vidéos, boutiques en ligne, sites et outils, fabriqués avec des IA comme équipe : AKIRA décide, les IA fabriquent, AKIRA contrôle. Mis à jour le 24 décembre 2026.
+> Portfolio d'AKIRA (@akira.corps), basé à Paris. Vidéos, boutiques en ligne, sites et outils. Mis à jour le 24 décembre 2026.
 
 Le site est une corde à linge en 3D. Chaque projet est un tissu simulé en temps réel, sans bibliothèque (WebGL2, dynamique XPBD, position réelle du soleil et de la lune à Paris). On peut attraper les tissus, souffler dessus avec le micro et dessiner sur le dernier drap.
 
