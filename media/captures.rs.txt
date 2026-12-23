@@ -1,0 +1,702 @@
+// Enregistre dans Bureau\Screenshots chaque image arrivée dans le presse-papier (Win+Maj+S).
+// Remplace clip_to_screenshots.pyw + clip_watcher_loop.bat + clip_watcher_hidden.vbs (23/12/2026).
+//
+//   captures.exe                      superviseur : lance le veilleur et le relance s'il s'arrête
+//   captures.exe --veilleur           le veilleur lui-même
+//   captures.exe --dossier <chemin>   autre dossier (essais)
+//   captures.exe --journal <fichier>  autre journal (essais)
+#![windows_subsystem = "windows"]
+
+mod regles;
+mod win;
+
+use regles::{Contenu, Doublons};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+struct Journal(PathBuf);
+
+impl Journal {
+    fn ecrire(&self, msg: &str) {
+        // Le journal ne doit jamais empêcher une capture : une erreur d'écriture est ignorée.
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&self.0) {
+            let _ = writeln!(f, "{}  {}", regles::horodatage(&win::maintenant()), msg);
+        }
+    }
+}
+
+/// Une image copiée hors du presse-papier, avec le nom du futur fichier (heure de la capture).
+struct Capture {
+    nom: String,
+    octets: Vec<u8>,
+    deja_png: bool,
+}
+
+/// Copie l'image du presse-papier s'il y en a une nouvelle, et le libère aussitôt :
+/// l'écriture sur le disque, plus lente, se fait ailleurs.
+fn lire(doublons: &mut Doublons) -> Result<Option<Capture>, String> {
+    let pp = win::PressePapier::ouvrir().ok_or("presse-papier occupé")?;
+    let contenu = regles::choisir(pp.a_image(), pp.a_fichiers(), pp.a_png());
+    let deja_png = contenu == Contenu::PngBrut;
+    let octets = match contenu {
+        Contenu::Rien => return Ok(None),
+        Contenu::Image => pp.avec_image(<[u8]>::to_vec),
+        Contenu::PngBrut => pp.avec_png(<[u8]>::to_vec),
+    }
+    .ok_or("image illisible")?;
+    drop(pp);
+    let empreinte = Doublons::empreinte(&octets);
+    if !doublons.est_nouvelle(empreinte) {
+        return Ok(None);
+    }
+    doublons.retenir(empreinte);
+    Ok(Some(Capture { nom: regles::nom_fichier(&win::maintenant()), octets, deja_png }))
+}
+
+fn ecrire(dossier: &Path, c: &Capture) -> Result<(), String> {
+    let chemin = dossier.join(&c.nom);
+    let resultat = match (c.deja_png, regles::est_png(&c.octets)) {
+        (true, true) => std::fs::write(&chemin, &c.octets).map_err(|e| e.to_string()),
+        (true, false) => Err("PNG invalide".into()),
+        _ => win::ecrire_png(&c.octets, &chemin),
+    };
+    if resultat.is_err() {
+        let _ = std::fs::remove_file(&chemin); // pas de fichier à moitié écrit
+    }
+    resultat
+}
+
+/// Essaie jusqu'à trois fois, avec une pause entre deux (mémoire ou disque momentanément saturé).
+fn insister<T>(pause: Duration, mut essai: impl FnMut() -> Result<T, String>) -> Result<T, String> {
+    let mut r = essai();
+    for _ in 0..2 {
+        if r.is_ok() {
+            break;
+        }
+        std::thread::sleep(pause);
+        r = essai();
+    }
+    r
+}
+
+fn veiller(dossier: &Path, journal: &Journal) -> String {
+    let mut doublons = Doublons::default();
+    journal.ecrire("=== Démarrage du veilleur (Rust) ===");
+    // Trois images en attente au plus : la mémoire reste bornée même en rafale.
+    let (envoyer, recevoir) = std::sync::mpsc::sync_channel::<Capture>(3);
+    std::thread::scope(|s| {
+        s.spawn(move || {
+            for c in recevoir {
+                match insister(Duration::from_secs(1), || ecrire(dossier, &c)) {
+                    Ok(()) => journal.ecrire(&format!("Capture enregistrée : {}", c.nom)),
+                    Err(e) => journal.ecrire(&format!("Capture perdue : {e}")),
+                }
+            }
+        });
+        let fin = win::ecouter(|| match insister(Duration::from_millis(200), || lire(&mut doublons)) {
+            Ok(Some(c)) => {
+                let _ = envoyer.send(c);
+            }
+            Ok(None) => {}
+            Err(e) => journal.ecrire(&format!("Lecture impossible : {e}")),
+        });
+        drop(envoyer); // laisse finir les écritures en attente
+        fin
+    })
+}
+
+fn superviser(dossier: &Path, journal: &Journal) -> Result<(), String> {
+    let moi = std::env::current_exe().map_err(|e| e.to_string())?;
+    loop {
+        let mut enfant = std::process::Command::new(&moi)
+            .arg("--veilleur")
+            .arg("--dossier")
+            .arg(dossier)
+            .arg("--journal")
+            .arg(&journal.0)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        if !win::lier_enfant(&enfant) {
+            journal.ecrire("Veilleur non lié au superviseur");
+        }
+        let fin = enfant.wait().map_err(|e| e.to_string())?;
+        journal.ecrire(&format!("Veilleur arrêté ({fin}), relance dans 3 s"));
+        std::thread::sleep(Duration::from_secs(3));
+    }
+}
+
+fn main() {
+    let options = match regles::lire_options(std::env::args().skip(1)) {
+        Ok(o) => o,
+        Err(_) => std::process::exit(2),
+    };
+    let Some(dossier) = options.dossier.or_else(|| {
+        std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("Desktop").join("Screenshots"))
+    }) else {
+        std::process::exit(2)
+    };
+    if std::fs::create_dir_all(&dossier).is_err() {
+        std::process::exit(1);
+    }
+    let journal = Journal(options.journal.unwrap_or_else(|| dossier.join("_veilleur.log")));
+    if options.veilleur {
+        journal.ecrire(&veiller(&dossier, &journal));
+        std::process::exit(1);
+    }
+    // Un seul superviseur par dossier.
+    let nom = format!("Local\\captures-{:016x}", Doublons::empreinte(dossier.to_string_lossy().to_lowercase().as_bytes()));
+    if !win::seul(&nom) {
+        return;
+    }
+    if let Err(e) = superviser(&dossier, &journal) {
+        journal.ecrire(&format!("Superviseur arrêté : {e}"));
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn insiste_puis_reussit() {
+        let mut n = 0;
+        let r = insister(Duration::ZERO, || { n += 1; if n < 3 { Err("x".to_string()) } else { Ok(n) } });
+        assert_eq!(r, Ok(3));
+    }
+    #[test]
+    fn abandonne_apres_trois_essais() {
+        let mut n = 0;
+        let r: Result<(), _> = insister(Duration::ZERO, || { n += 1; Err(format!("essai {n}")) });
+        assert_eq!(r, Err("essai 3".into()));
+    }
+    #[test]
+    fn png_invalide_ne_laisse_pas_de_fichier() {
+        let d = std::env::temp_dir();
+        let c = Capture { nom: "captures-essai-invalide.png".into(), octets: b"abc".to_vec(), deja_png: true };
+        assert!(ecrire(&d, &c).is_err());
+        let c = Capture { deja_png: false, ..c };
+        assert!(ecrire(&d, &c).is_err());
+        assert!(!d.join(&c.nom).exists());
+    }
+}
+// Logique pure, testée sans Windows.
+use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
+
+/// Date et heure locales, à la milliseconde.
+#[derive(Clone, Copy)]
+pub struct Instant {
+    pub annee: u16,
+    pub mois: u16,
+    pub jour: u16,
+    pub heure: u16,
+    pub minute: u16,
+    pub seconde: u16,
+    pub milli: u16,
+}
+
+/// Même nom de fichier que l'ancien programme Python : « Capture 2026-12-23 19-05-07-042.png ».
+pub fn nom_fichier(i: &Instant) -> String {
+    format!(
+        "Capture {:04}-{:02}-{:02} {:02}-{:02}-{:02}-{:03}.png",
+        i.annee, i.mois, i.jour, i.heure, i.minute, i.seconde, i.milli
+    )
+}
+
+/// Même horodatage de journal que l'ancien programme : « 2026-12-23 19:05:07 ».
+pub fn horodatage(i: &Instant) -> String {
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        i.annee, i.mois, i.jour, i.heure, i.minute, i.seconde
+    )
+}
+
+/// Évite d'enregistrer deux fois de suite la même image.
+#[derive(Default)]
+pub struct Doublons {
+    derniere: Option<u64>,
+}
+
+impl Doublons {
+    pub fn empreinte(octets: &[u8]) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        octets.hash(&mut h);
+        h.finish()
+    }
+    pub fn est_nouvelle(&self, empreinte: u64) -> bool {
+        self.derniere != Some(empreinte)
+    }
+    /// À appeler seulement après un enregistrement réussi : un échec doit pouvoir être retenté.
+    pub fn retenir(&mut self, empreinte: u64) {
+        self.derniere = Some(empreinte);
+    }
+}
+
+/// Ce que contient le presse-papier, dans l'ordre de priorité de l'ancien programme.
+#[derive(Debug, PartialEq)]
+pub enum Contenu {
+    Image,
+    PngBrut,
+    Rien,
+}
+
+pub fn choisir(image: bool, fichiers: bool, png: bool) -> Contenu {
+    match (image, fichiers, png) {
+        (true, _, _) => Contenu::Image,
+        (false, true, _) => Contenu::Rien, // des fichiers copiés ne sont pas une capture
+        (false, false, true) => Contenu::PngBrut,
+        _ => Contenu::Rien,
+    }
+}
+
+pub fn est_png(octets: &[u8]) -> bool {
+    octets.starts_with(b"\x89PNG\r\n\x1a\n")
+}
+
+/// Position du premier pixel dans une image CF_DIB : en-tête, puis masques de couleur, puis palette.
+/// Rend None si l'image est incomplète ou compressée : on ne laisse jamais Windows lire hors de la mémoire.
+pub fn debut_pixels(dib: &[u8]) -> Option<usize> {
+    let u32_a = |i: usize| Some(u32::from_le_bytes(dib.get(i..i + 4)?.try_into().ok()?));
+    let entete = u32_a(0)? as usize;
+    let largeur = u32_a(4)? as i32;
+    let hauteur = u32_a(8)? as i32;
+    let bits = u16::from_le_bytes(dib.get(14..16)?.try_into().ok()?) as usize;
+    let compression = u32_a(16)?;
+    let couleurs = u32_a(32)? as usize;
+    if entete < 40 || largeur <= 0 || hauteur == 0 || !matches!(bits, 1 | 4 | 8 | 16 | 24 | 32) {
+        return None;
+    }
+    let masques = match (entete, compression) {
+        (_, 0) => 0,
+        (40, 3) => 12,
+        (40, 6) => 16,
+        (_, 3 | 6) => 0, // en-têtes V4 et V5 : les masques sont déjà dedans
+        _ => return None,
+    };
+    let palette = match (couleurs, bits) {
+        (0, 1..=8) => 1 << bits,
+        (n, _) if n <= 256 => n,
+        _ => return None,
+    };
+    let debut = entete.checked_add(masques + palette * 4)?;
+    let ligne = (largeur as usize).checked_mul(bits)?.div_ceil(32) * 4;
+    let fin = debut.checked_add(ligne.checked_mul(hauteur.unsigned_abs() as usize)?)?;
+    (fin <= dib.len()).then_some(debut)
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Options {
+    pub veilleur: bool,
+    pub dossier: Option<PathBuf>,
+    pub journal: Option<PathBuf>,
+}
+
+/// `captures.exe [--veilleur] [--dossier <chemin>] [--journal <fichier>]`
+pub fn lire_options<I: Iterator<Item = String>>(mut args: I) -> Result<Options, String> {
+    let mut o = Options { veilleur: false, dossier: None, journal: None };
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--veilleur" => o.veilleur = true,
+            "--dossier" => o.dossier = Some(args.next().ok_or("--dossier attend un chemin")?.into()),
+            "--journal" => o.journal = Some(args.next().ok_or("--journal attend un fichier")?.into()),
+            autre => return Err(format!("option inconnue : {autre}")),
+        }
+    }
+    Ok(o)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const I: Instant = Instant { annee: 2026, mois: 1, jour: 2, heure: 3, minute: 4, seconde: 5, milli: 6 };
+
+    fn opts(a: &[&str]) -> Result<Options, String> {
+        lire_options(a.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn nom_identique_a_l_ancien_programme() {
+        assert_eq!(nom_fichier(&I), "Capture 2026-01-02 03-04-05-006.png");
+    }
+    #[test]
+    fn horodatage_du_journal() {
+        assert_eq!(horodatage(&I), "2026-01-02 03:04:05");
+    }
+    #[test]
+    fn meme_image_de_suite_ignoree() {
+        let mut d = Doublons::default();
+        let e = Doublons::empreinte(b"abc");
+        assert!(d.est_nouvelle(e));
+        d.retenir(e);
+        assert!(!d.est_nouvelle(e));
+    }
+    #[test]
+    fn image_differente_puis_retour_a_la_premiere() {
+        let mut d = Doublons::default();
+        d.retenir(Doublons::empreinte(b"a"));
+        assert!(d.est_nouvelle(Doublons::empreinte(b"b")));
+        d.retenir(Doublons::empreinte(b"b"));
+        assert!(d.est_nouvelle(Doublons::empreinte(b"a")));
+    }
+    #[test]
+    fn echec_non_retenu_donc_retentable() {
+        let d = Doublons::default();
+        let e = Doublons::empreinte(b"x");
+        assert!(d.est_nouvelle(e));
+        assert!(d.est_nouvelle(e));
+    }
+    #[test]
+    fn priorites_du_presse_papier() {
+        assert_eq!(choisir(true, true, true), Contenu::Image);
+        assert_eq!(choisir(false, true, true), Contenu::Rien);
+        assert_eq!(choisir(false, false, true), Contenu::PngBrut);
+        assert_eq!(choisir(false, false, false), Contenu::Rien);
+    }
+    #[test]
+    fn signature_png() {
+        assert!(est_png(b"\x89PNG\r\n\x1a\nsuite"));
+        assert!(!est_png(b"GIF89a"));
+        assert!(!est_png(b""));
+    }
+    fn dib(entete: u32, l: i32, h: i32, bits: u16, compression: u32, couleurs: u32, total: usize) -> Vec<u8> {
+        let mut v = vec![0u8; total];
+        v[0..4].copy_from_slice(&entete.to_le_bytes());
+        v[4..8].copy_from_slice(&l.to_le_bytes());
+        v[8..12].copy_from_slice(&h.to_le_bytes());
+        v[14..16].copy_from_slice(&bits.to_le_bytes());
+        v[16..20].copy_from_slice(&compression.to_le_bytes());
+        v[32..36].copy_from_slice(&couleurs.to_le_bytes());
+        v
+    }
+    #[test]
+    fn debut_selon_le_format() {
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 24, 0, 0, 40 + 16)), Some(40));
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 32, 3, 0, 40 + 12 + 16)), Some(52));
+        assert_eq!(debut_pixels(&dib(124, 2, 2, 32, 3, 0, 124 + 16)), Some(124));
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 8, 0, 0, 40 + 1024 + 8)), Some(1064));
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 8, 0, 16, 40 + 64 + 8)), Some(104));
+    }
+    #[test]
+    fn image_de_haut_en_bas_acceptee() {
+        assert_eq!(debut_pixels(&dib(40, 2, -2, 32, 0, 0, 40 + 16)), Some(40));
+    }
+    #[test]
+    fn image_abimee_refusee() {
+        assert_eq!(debut_pixels(b""), None);
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 24, 0, 0, 40 + 15)), None); // un octet manque
+        assert_eq!(debut_pixels(&dib(12, 2, 2, 24, 0, 0, 60)), None);
+        assert_eq!(debut_pixels(&dib(40, 0, 2, 24, 0, 0, 60)), None);
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 7, 0, 0, 60)), None);
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 24, 4, 0, 60)), None); // compressée
+        assert_eq!(debut_pixels(&dib(40, i32::MAX, i32::MIN, 32, 0, 0, 60)), None);
+        assert_eq!(debut_pixels(&dib(40, 2, 2, 24, 0, u32::MAX, 60)), None);
+    }
+    #[test]
+    fn options() {
+        assert_eq!(opts(&[]), Ok(Options { veilleur: false, dossier: None, journal: None }));
+        assert_eq!(
+            opts(&["--veilleur", "--dossier", r"D:\x y", "--journal", "j.txt"]),
+            Ok(Options { veilleur: true, dossier: Some(r"D:\x y".into()), journal: Some("j.txt".into()) })
+        );
+        assert!(opts(&["--dossier"]).is_err());
+        assert!(opts(&["--autre"]).is_err());
+    }
+}
+// Appels Windows déclarés à la main (aucune dépendance à télécharger).
+#![allow(non_snake_case, clippy::upper_case_acronyms)]
+
+use crate::regles::Instant;
+use std::ffi::c_void;
+use std::path::Path;
+use std::ptr::{null, null_mut};
+
+type H = *mut c_void;
+type ProcFen = unsafe extern "system" fn(H, u32, usize, isize) -> isize;
+
+const CF_DIB: u32 = 8;
+const CF_HDROP: u32 = 15;
+const CF_DIBV5: u32 = 17;
+const WM_CLIPBOARDUPDATE: u32 = 0x031D;
+const HWND_MESSAGE: isize = -3;
+const ERROR_ALREADY_EXISTS: u32 = 183;
+const JOB_FIN_AVEC_LE_PARENT: u32 = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+
+#[repr(C)]
+struct WNDCLASSW {
+    style: u32,
+    lpfnWndProc: ProcFen,
+    cbClsExtra: i32,
+    cbWndExtra: i32,
+    hInstance: H,
+    hIcon: H,
+    hCursor: H,
+    hbrBackground: H,
+    lpszMenuName: *const u16,
+    lpszClassName: *const u16,
+}
+
+#[repr(C)]
+struct MSG {
+    hwnd: H,
+    message: u32,
+    wParam: usize,
+    lParam: isize,
+    time: u32,
+    pt: [i32; 2],
+    lPrivate: u32,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct SYSTEMTIME {
+    annee: u16,
+    mois: u16,
+    jour_semaine: u16,
+    jour: u16,
+    heure: u16,
+    minute: u16,
+    seconde: u16,
+    milli: u16,
+}
+
+// JOBOBJECT_EXTENDED_LIMIT_INFORMATION en 64 bits : 144 octets, LimitFlags à l'octet 16.
+#[repr(C, align(8))]
+struct LimitesJob([u8; 144]);
+
+#[repr(C)]
+struct GdiplusStartupInput {
+    version: u32,
+    callback: *const c_void,
+    sans_thread: i32,
+    sans_codecs: i32,
+}
+
+#[repr(C)]
+struct GUID(u32, u16, u16, [u8; 8]);
+
+// Encodeur PNG de GDI+ : {557CF406-1A04-11D3-9A73-0000F81EF32E}
+const ENCODEUR_PNG: GUID = GUID(0x557CF406, 0x1A04, 0x11D3, [0x9A, 0x73, 0x00, 0x00, 0xF8, 0x1E, 0xF3, 0x2E]);
+
+#[link(name = "user32")]
+extern "system" {
+    fn RegisterClassW(c: *const WNDCLASSW) -> u16;
+    fn CreateWindowExW(
+        ex: u32, classe: *const u16, titre: *const u16, style: u32, x: i32, y: i32, l: i32, h: i32,
+        parent: isize, menu: H, inst: H, param: H,
+    ) -> H;
+    fn DefWindowProcW(h: H, m: u32, w: usize, l: isize) -> isize;
+    fn GetMessageW(m: *mut MSG, h: H, min: u32, max: u32) -> i32;
+    fn DispatchMessageW(m: *const MSG) -> isize;
+    fn AddClipboardFormatListener(h: H) -> i32;
+    fn OpenClipboard(h: H) -> i32;
+    fn CloseClipboard() -> i32;
+    fn GetClipboardData(f: u32) -> H;
+    fn IsClipboardFormatAvailable(f: u32) -> i32;
+    fn RegisterClipboardFormatW(n: *const u16) -> u32;
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetLocalTime(t: *mut SYSTEMTIME);
+    fn GlobalLock(h: H) -> *const u8;
+    fn GlobalUnlock(h: H) -> i32;
+    fn GlobalSize(h: H) -> usize;
+    fn CreateMutexW(a: *const c_void, pris: i32, nom: *const u16) -> H;
+    fn GetLastError() -> u32;
+    fn CreateJobObjectW(a: *const c_void, nom: *const u16) -> H;
+    fn SetInformationJobObject(j: H, classe: i32, info: *const c_void, taille: u32) -> i32;
+    fn AssignProcessToJobObject(j: H, p: H) -> i32;
+    fn LoadLibraryW(n: *const u16) -> H;
+    fn FreeLibrary(h: H) -> i32;
+    fn GetProcAddress(h: H, n: *const u8) -> H;
+}
+
+pub fn large(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(Some(0)).collect()
+}
+
+pub fn maintenant() -> Instant {
+    let mut t = SYSTEMTIME::default();
+    unsafe { GetLocalTime(&mut t) };
+    Instant {
+        annee: t.annee, mois: t.mois, jour: t.jour,
+        heure: t.heure, minute: t.minute, seconde: t.seconde, milli: t.milli,
+    }
+}
+
+/// Vrai si aucune autre instance ne tourne. Le verrou est gardé jusqu'à la fin du programme.
+pub fn seul(nom: &str) -> bool {
+    unsafe {
+        let h = CreateMutexW(null(), 0, large(nom).as_ptr());
+        !h.is_null() && GetLastError() != ERROR_ALREADY_EXISTS
+    }
+}
+
+/// Lie l'enfant au programme : si le superviseur meurt, l'enfant s'arrête aussi (jamais deux veilleurs).
+pub fn lier_enfant(enfant: &std::process::Child) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    unsafe {
+        let job = CreateJobObjectW(null(), null());
+        if job.is_null() {
+            return false;
+        }
+        let mut l = LimitesJob([0; 144]);
+        l.0[16..20].copy_from_slice(&JOB_FIN_AVEC_LE_PARENT.to_le_bytes());
+        SetInformationJobObject(job, 9, &l as *const _ as *const c_void, 144) != 0
+            && AssignProcessToJobObject(job, enfant.as_raw_handle() as H) != 0
+    }
+}
+
+/// Presse-papier ouvert ; refermé tout seul à la fin de la portée.
+pub struct PressePapier;
+
+impl PressePapier {
+    /// Un autre programme peut le tenir quelques instants : on réessaie pendant 1 seconde.
+    pub fn ouvrir() -> Option<Self> {
+        for _ in 0..20 {
+            if unsafe { OpenClipboard(null_mut()) } != 0 {
+                return Some(Self);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        None
+    }
+    fn a(f: u32) -> bool {
+        unsafe { IsClipboardFormatAvailable(f) != 0 }
+    }
+    fn format_png() -> u32 {
+        unsafe { RegisterClipboardFormatW(large("PNG").as_ptr()) }
+    }
+    pub fn a_image(&self) -> bool {
+        Self::a(CF_DIB) || Self::a(CF_DIBV5)
+    }
+    pub fn a_fichiers(&self) -> bool {
+        Self::a(CF_HDROP)
+    }
+    pub fn a_png(&self) -> bool {
+        Self::a(Self::format_png())
+    }
+    fn octets<T>(f: u32, lire: impl FnOnce(&[u8]) -> T) -> Option<T> {
+        unsafe {
+            let h = GetClipboardData(f);
+            if h.is_null() {
+                return None;
+            }
+            let p = GlobalLock(h);
+            if p.is_null() {
+                return None;
+            }
+            let r = lire(std::slice::from_raw_parts(p, GlobalSize(h)));
+            GlobalUnlock(h);
+            Some(r)
+        }
+    }
+    pub fn avec_image<T>(&self, lire: impl FnOnce(&[u8]) -> T) -> Option<T> {
+        Self::octets(CF_DIB, lire)
+    }
+    pub fn avec_png<T>(&self, lire: impl FnOnce(&[u8]) -> T) -> Option<T> {
+        Self::octets(Self::format_png(), lire)
+    }
+}
+
+impl Drop for PressePapier {
+    fn drop(&mut self) {
+        unsafe { CloseClipboard() };
+    }
+}
+
+/// Écrit une image CF_DIB en PNG 24 bits (sans transparence, comme l'ancien programme : deux fois plus léger).
+/// GDI+ est chargé seulement le temps de l'écriture.
+pub fn ecrire_png(dib: &[u8], chemin: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    type Demarrer = unsafe extern "system" fn(*mut usize, *const GdiplusStartupInput, *mut c_void) -> i32;
+    type Arreter = unsafe extern "system" fn(usize);
+    type Creer = unsafe extern "system" fn(*const u8, *const u8, *mut H) -> i32;
+    type Copier = unsafe extern "system" fn(i32, i32, i32, i32, i32, H, *mut H) -> i32;
+    type Sauver = unsafe extern "system" fn(H, *const u16, *const GUID, *const c_void) -> i32;
+    type Liberer = unsafe extern "system" fn(H) -> i32;
+    const FORMAT_24_BITS: i32 = 0x0002_1808;
+
+    let debut = crate::regles::debut_pixels(dib).ok_or("format d'image non géré")?;
+    let entier = |i: usize| i32::from_le_bytes([dib[i], dib[i + 1], dib[i + 2], dib[i + 3]]);
+    let (l, h) = (entier(4), entier(8).abs());
+    let nom: Vec<u16> = chemin.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        let dll = LoadLibraryW(large("gdiplus.dll").as_ptr());
+        if dll.is_null() {
+            return Err("gdiplus.dll introuvable".into());
+        }
+        let adresses = [
+            c"GdiplusStartup", c"GdiplusShutdown", c"GdipCreateBitmapFromGdiDib",
+            c"GdipCloneBitmapAreaI", c"GdipSaveImageToFile", c"GdipDisposeImage",
+        ]
+        .map(|n| GetProcAddress(dll, n.as_ptr().cast()));
+        if adresses.iter().any(|a| a.is_null()) {
+            FreeLibrary(dll);
+            return Err("fonction GDI+ absente".into());
+        }
+        let demarrer: Demarrer = std::mem::transmute(adresses[0]);
+        let arreter: Arreter = std::mem::transmute(adresses[1]);
+        let creer: Creer = std::mem::transmute(adresses[2]);
+        let copier: Copier = std::mem::transmute(adresses[3]);
+        let sauver: Sauver = std::mem::transmute(adresses[4]);
+        let liberer: Liberer = std::mem::transmute(adresses[5]);
+
+        let mut jeton = 0usize;
+        let entree = GdiplusStartupInput { version: 1, callback: null(), sans_thread: 0, sans_codecs: 0 };
+        let mut code = demarrer(&mut jeton, &entree, null_mut());
+        if code == 0 {
+            let (mut source, mut copie): (H, H) = (null_mut(), null_mut());
+            code = creer(dib.as_ptr(), dib.as_ptr().add(debut), &mut source);
+            if code == 0 {
+                code = copier(0, 0, l, h, FORMAT_24_BITS, source, &mut copie);
+                if code == 0 {
+                    code = sauver(copie, nom.as_ptr(), &ENCODEUR_PNG, null());
+                    liberer(copie);
+                }
+                liberer(source);
+            }
+            arreter(jeton);
+        }
+        FreeLibrary(dll);
+        if code == 0 { Ok(()) } else { Err(format!("GDI+ code {code}")) }
+    }
+}
+
+unsafe extern "system" fn fenetre(h: H, m: u32, w: usize, l: isize) -> isize {
+    DefWindowProcW(h, m, w, l)
+}
+
+/// Appelle `quand` à chaque changement du presse-papier. Windows réveille le programme :
+/// aucune vérification en boucle. Ne revient qu'en cas d'erreur.
+pub fn ecouter(mut quand: impl FnMut()) -> String {
+    unsafe {
+        let classe = large("CapturesVeilleur");
+        let c = WNDCLASSW {
+            style: 0, lpfnWndProc: fenetre, cbClsExtra: 0, cbWndExtra: 0, hInstance: null_mut(),
+            hIcon: null_mut(), hCursor: null_mut(), hbrBackground: null_mut(),
+            lpszMenuName: null(), lpszClassName: classe.as_ptr(),
+        };
+        if RegisterClassW(&c) == 0 {
+            return format!("RegisterClassW : erreur {}", GetLastError());
+        }
+        let h = CreateWindowExW(
+            0, classe.as_ptr(), classe.as_ptr(), 0, 0, 0, 0, 0, HWND_MESSAGE, null_mut(), null_mut(), null_mut(),
+        );
+        if h.is_null() || AddClipboardFormatListener(h) == 0 {
+            return format!("écoute impossible : erreur {}", GetLastError());
+        }
+        quand(); // comme l'ancien programme : une image déjà présente au démarrage est enregistrée
+        let mut m: MSG = std::mem::zeroed();
+        while GetMessageW(&mut m, null_mut(), 0, 0) > 0 {
+            if m.message == WM_CLIPBOARDUPDATE {
+                quand();
+            }
+            DispatchMessageW(&m);
+        }
+        format!("fin de l'écoute : erreur {}", GetLastError())
+    }
+}

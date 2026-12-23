@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Atelier Margaux – maquette d’exemple</title>
+<meta name="description" content="Maquette privée de site préparée pour Atelier Margaux (Colombes). Non publiée, non référencée.">
+<meta name="theme-color" content="#f6f1ea">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&amp;family=Manrope:wght@400;600;700&amp;display=swap">
+<link rel="preload" as="image" href="salon-1248.webp" imagesrcset="salon-800.webp 800w, salon-1248.webp 1248w" imagesizes="(min-width: 56rem) 55vw, 100vw"><style>
+/* Socle commun à tous les thèmes : règles qui ne se négocient pas
+   (débordement, focus, mouvement réduit, typographie de base). */
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 5rem; }
+body { margin: 0; overflow-x: clip; background: var(--c-papier); color: var(--c-encre);
+  font-family: var(--f-texte); font-size: 1.0625rem; line-height: 1.58;
+  font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+img { display: block; max-width: 100%; height: auto; }
+h1, h2, h3 { font-family: var(--f-titre); font-weight: var(--w-titre, 400); line-height: 1.05;
+  margin: 0; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+h2, h3 { line-height: 1.12; }
+p { margin: 0; text-wrap: pretty; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; border-radius: 4px; }
+.insecable { white-space: nowrap; }
+.bouton__ico { width: 18px; height: 18px; flex-shrink: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.conteneur { width: min(100% - 2rem, var(--largeur, 72rem)); margin-inline: auto; }
+@media (min-width: 48rem) { .conteneur { width: min(100% - 4rem, var(--largeur, 72rem)); } }
+
+/* Bandeau « maquette privée » : toujours visible, jamais confondu avec le site du commerce */
+.apercu { position: sticky; top: 0; z-index: 300; background: #141414; color: #f4f1ea;
+  font-family: system-ui, sans-serif; font-size: .8125rem; line-height: 1.35; }
+.apercu__in { display: flex; gap: .5rem 1rem; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; padding: .5rem 1rem; max-width: 80rem; margin-inline: auto; }
+.apercu__txt { margin: 0; }
+.apercu__txt strong { font-weight: 600; }
+.apercu__txt { flex: 1 1 18rem; }
+.apercu__actions { display: flex; gap: .5rem; }
+.apercu a { color: inherit; text-decoration: none; padding: .35rem .7rem; border-radius: 999px;
+  border: 1px solid rgb(244 241 234 / .35); white-space: nowrap; }
+.apercu a.apercu__oui { background: #f4f1ea; color: #141414; border-color: #f4f1ea; font-weight: 600; }
+.apercu a:hover { border-color: #f4f1ea; }
+/* Sur téléphone, le bandeau reste en haut de page mais ne suit pas le défilement (l'écran est trop précieux) */
+@media (max-width: 40rem) {
+  .apercu { position: static; }
+  .apercu__long { display: none; }
+  .apercu__in { flex-wrap: nowrap; padding: .45rem .75rem; }
+  .apercu__txt { flex: 1 1 auto; font-size: .8125rem; }
+  .apercu a { display: inline-flex; align-items: center; min-height: 40px; padding: .35rem .85rem; }
+}
+
+/* Barre d'actions au pouce sur téléphone : apparaît une fois le haut de page dépassé
+   (le haut de page a déjà ses propres boutons ; pas de doublon à l'écran). */
+.barre-mobile { position: fixed; inset: auto 0 0 0; z-index: 200; display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+  background: var(--c-barre, var(--c-papier)); border-top: 1px solid var(--c-filet);
+  transform: translateY(110%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.barre-mobile.visible { transform: none; }
+.barre-mobile a { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px;
+  border-radius: var(--r-bouton, 999px); text-decoration: none; font-weight: 600; font-size: 1rem; }
+.barre-mobile svg { width: 20px; height: 20px; flex-shrink: 0; }
+@media (min-width: 56rem) { .barre-mobile { display: none; } }
+/* La place réservée à la barre est prise dans le pied (même couleur), pas sous lui */
+@media (max-width: 55.99rem) { .pied { padding-bottom: calc(2rem + 76px + env(safe-area-inset-bottom)) !important; } }
+
+/* Carte du quartier (OpenStreetMap) */
+/* Plan du quartier : image fixe aux couleurs du thème, cliquable */
+.plan { margin: 0; }
+.plan__lien { position: relative; display: block; border-radius: var(--r-carte, 6px); overflow: hidden; text-decoration: none; }
+.plan__lien img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--c-papier-2, #eee); }
+.plan__bouton { position: absolute; right: .75rem; bottom: .75rem; padding: .55rem .9rem; border-radius: var(--r-bouton, 999px);
+  background: var(--c-encre); color: var(--c-papier); font-weight: 600; font-size: .95rem; }
+.plan__lien:hover .plan__bouton { text-decoration: underline; text-underline-offset: 3px; }
+.plan figcaption { margin-top: .5rem; font-size: .8125rem; color: var(--c-doux); }
+.plan figcaption a { color: inherit; }
+/* Dans « Infos », le plan passe en pleine largeur sous les deux colonnes : pas de vide d'un côté */
+.infos__grille > .plan { grid-column: 1 / -1; }
+@media (min-width: 56rem) { .plan__lien img { aspect-ratio: 8 / 3; } }
+
+/* Paires de boutons sur téléphone : côte à côte, même largeur, jamais une seule à la ligne ; numéro dès 40 rem */
+@media (max-width: 40rem) {
+  .boutons { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .boutons .bouton { justify-content: center; padding-inline: .75rem; }
+  .bouton__num { display: none; }
+}
+
+/* Statut « ouvert / fermé » : une pastille avant le texte, verte si ouvert */
+.statut::before { content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .5em; border-radius: 50%;
+  background: currentColor; opacity: .55; vertical-align: .05em; }
+.statut--ouvert::before { background: oklch(72% 0.17 150); opacity: 1; box-shadow: 0 0 0 3px oklch(72% 0.17 150 / .25); }
+
+/* Repère d'accès sous l'adresse */
+.adresse__acces { display: flex; align-items: center; gap: .4rem; }
+.adresse__acces svg { width: 1.1em; height: 1.1em; flex-shrink: 0; }
+
+/* Avis : la note, puis deux extraits courts */
+.avis-bloc { display: grid; gap: 2rem; }
+@media (min-width: 56rem) { .avis-bloc { grid-template-columns: auto minmax(0, 1fr); gap: 4rem; align-items: center; } }
+.avis__extraits { display: grid; gap: 1rem; }
+@media (min-width: 40rem) { .avis__extraits { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.avis__exemple { grid-column: 1 / -1; font-size: .9375rem; color: var(--c-doux); }
+.avis__extrait { margin: 0; padding: 1.1rem 1.25rem; border-left: 3px solid var(--c-filet); }
+.avis__extrait p { font-size: 1.05rem; }
+.avis__extrait footer { margin-top: .5rem; font-size: .9375rem; color: var(--c-doux); }
+
+/* Horaires : le jour courant est mis en avant par le script, le tableau reste lisible sans script */
+.horaires { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.horaires th, .horaires td { text-align: left; padding: .55rem 0; border-bottom: 1px solid var(--c-filet); vertical-align: top; }
+.horaires th { font-weight: 500; padding-right: 1rem; white-space: nowrap; }
+.horaires tr.aujourdhui th, .horaires tr.aujourdhui td { font-weight: 700; background: var(--c-aujourdhui, var(--c-papier-2)); }
+.horaires tr.aujourdhui th { padding-left: .6rem; border-radius: 4px 0 0 4px; }
+.horaires tr.aujourdhui td { padding-right: .6rem; border-radius: 0 4px 4px 0; }
+.horaires .ferme { color: var(--c-doux); }
+
+.credits { font-size: .8125rem; color: var(--c-doux); }
+.credits a { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Thème « Ciseaux » — coiffeurs, barbiers, instituts.
+   Signature : la carte des prestations composée comme un menu de salon, en Newsreader. */
+:root {
+  --c-papier: oklch(97% 0.008 70);
+  --c-papier-2: oklch(94% 0.014 65);
+  --c-encre: oklch(19% 0.012 50);
+  --c-doux: oklch(45% 0.015 50);
+  --c-filet: oklch(87% 0.012 65);
+  --c-terre: oklch(50% 0.12 42);
+  --c-terre-fonce: oklch(42% 0.11 40);
+  --c-sur-terre: oklch(98% 0.008 70);
+  --c-nuit: oklch(22% 0.015 50);
+  --c-focus: oklch(55% 0.15 42);
+  --c-barre: var(--c-papier);
+  --f-titre: "Newsreader", Georgia, serif;
+  --r-carte: 1rem;
+  --f-texte: "Manrope", system-ui, sans-serif;
+  --w-titre: 500;
+  --largeur: 74rem;
+  --r-bouton: 999px;
+}
+
+.statut { color: var(--c-doux); margin-top: 1rem; }
+.statut--ouvert { color: oklch(42% 0.1 150); }
+.statut--ouvert::before { background: oklch(52% 0.14 150); }  /* pastille assez foncée sur fond clair (≥ 3:1) */
+
+/* Boutons */
+.boutons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+.bouton { display: inline-flex; align-items: center; gap: .6rem; min-height: 48px; padding: .7rem 1.4rem;
+  border-radius: var(--r-bouton); font-weight: 600; text-decoration: none; transition: background-color .22s ease-out, transform .12s ease-out; }
+.bouton:active { transform: translateY(1px); }
+.bouton__num { font-weight: 400; font-variant-numeric: tabular-nums; }
+.bouton--plein { background: var(--c-terre); color: var(--c-sur-terre); }
+.bouton--plein:hover { background: var(--c-terre-fonce); }
+.bouton--trait { color: var(--c-encre); border: 1px solid var(--c-encre); }
+.bouton--trait:hover { background: var(--c-papier-2); }
+
+/* En-tête et hero */
+.tete__nav { display: flex; align-items: center; gap: 1.5rem; padding: 1.25rem 0; }
+.tete__marque { font-family: var(--f-titre); font-size: 1.35rem; font-weight: 500; margin-right: auto; }
+.tete__lien { font-weight: 600; text-decoration: none; padding: .5rem 0; }
+.tete__lien:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--c-terre); }
+.hero { display: grid; gap: 2rem; padding: 1rem 0 clamp(3rem, 7vw, 5rem); align-items: end; }
+/* Sur téléphone, pas de barre de navigation : le nom est déjà le grand titre juste en dessous.
+   (Ce bloc doit rester APRÈS la règle .hero : à spécificité égale, la dernière règle gagne.) */
+@media (max-width: 40rem) {
+  .tete__nav { display: none; }
+  .hero { padding-top: 1.75rem; gap: 1.5rem; }  /* le grand titre ne doit pas toucher le bandeau */
+  .hero .boutons { margin-top: 1.35rem; }
+}
+@media (min-width: 56rem) { .hero { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: center; } }
+.hero h1 { font-size: clamp(3rem, 8vw, 6rem); line-height: .95; letter-spacing: -0.025em; max-width: 10ch; }
+.hero__phrase { margin-top: .85rem; font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--c-doux); max-width: 32ch; }
+.hero__signature { margin-top: .75rem; font-family: var(--f-titre); font-style: italic; font-size: 1.3rem; color: var(--c-terre-fonce); }
+.hero h1.nom-long { font-size: clamp(2.4rem, 6vw, 4.25rem); max-width: 16ch; }
+.hero__photo { margin: 0; }
+.hero__photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 1.25rem; }
+@media (min-width: 56rem) { .hero__photo img { aspect-ratio: 5 / 4; } }
+
+/* Carte des prestations */
+.carte { background: var(--c-nuit); color: var(--c-papier); padding: clamp(3.5rem, 8vw, 6.5rem) 0; }
+.carte__grille { display: grid; gap: 2rem; }
+@media (min-width: 56rem) { .carte__grille { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 4rem; align-items: start; } }
+.carte h2 { font-size: clamp(2.4rem, 5vw, 3.75rem); font-style: italic; font-weight: 400; color: var(--c-papier); }
+.carte__note { margin-top: 1rem; color: oklch(86% 0.01 70); max-width: 28ch; }
+.carte__liste { margin: 0; display: grid; }
+@media (min-width: 48rem) { .carte__liste { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; } }
+.carte__ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: baseline;
+  padding: 1.1rem 0; border-top: 1px solid oklch(36% 0.012 50); }
+.carte__ligne dt { font-family: var(--f-titre); font-size: 1.5rem; font-weight: 500; grid-column: 1; }
+.carte__detail { margin: .2rem 0 0; color: oklch(86% 0.01 70); grid-column: 1; }
+.carte__prix { margin: 0; grid-column: 2; grid-row: 1; color: oklch(94% 0.01 70); font-weight: 600; font-variant-numeric: tabular-nums;
+  white-space: nowrap; }
+.carte__ligne--sans-prix { grid-template-columns: minmax(0, 1fr); }
+
+/* Le geste */
+.geste { padding: clamp(3.5rem, 8vw, 6.5rem) 0; }
+.geste__grille { display: grid; gap: 2rem; align-items: center; }
+@media (min-width: 56rem) { .geste__grille { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 4.5rem; } }
+.geste__photo { margin: 0; }
+.geste__photo img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 1.25rem; }
+.geste h2 { font-size: clamp(2.1rem, 4.5vw, 3.2rem); max-width: 14ch; }
+.geste p { margin-top: 1rem; font-size: 1.15rem; max-width: 36ch; }
+.geste__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.75rem; }
+.bouton__tel { font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Sur téléphone, l'appel à l'action passe avant la photo */
+@media (max-width: 55.99rem) { .geste__texte { order: -1; } }
+.geste__grille.sans-photo { grid-template-columns: minmax(0, 1fr); max-width: 40rem; }
+.realisations__plus { margin-top: 1.25rem; font-weight: 600; }
+.realisations__plus a { color: var(--c-terre-fonce); text-underline-offset: 3px; }
+.avis__extrait { border-left-color: var(--c-terre); background: var(--c-papier-2); border-radius: 0 .75rem .75rem 0; }
+:root { --c-aujourdhui: var(--c-papier); }
+
+/* Réalisations : même format, alignées en haut, légendées */
+.realisations { padding-bottom: clamp(3.5rem, 8vw, 6rem); }
+.realisations h2 { font-size: clamp(2.1rem, 4.5vw, 3.2rem); margin-bottom: 1.75rem; }
+.realisations__grille { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@media (min-width: 56rem) { .realisations__grille--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 40rem) {
+  .realisations__grille--3 figure:last-child { grid-column: 1 / -1; }
+  .realisations__grille--3 figure:last-child img { aspect-ratio: 3 / 2; }
+}
+.realisations figure { margin: 0; }
+.realisations img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 1.25rem; }
+.realisations figcaption { margin-top: .6rem; font-weight: 600; }
+
+/* Avis */
+.preuve { padding: 0 0 clamp(3rem, 7vw, 5rem); }
+.avis { display: flex; align-items: center; gap: 1.25rem; text-decoration: none; width: fit-content; }
+.avis__note { font-family: var(--f-titre); font-size: clamp(4.5rem, 12vw, 7rem); line-height: .9; color: var(--c-terre); }
+.avis__txt { display: grid; gap: .3rem; font-size: 1.15rem; }
+.avis__lire { color: var(--c-terre-fonce); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+
+/* Infos pratiques */
+.infos { background: var(--c-papier-2); padding: clamp(3.5rem, 8vw, 6rem) 0; }
+.infos__grille { display: grid; gap: 3rem; }
+@media (min-width: 56rem) { .infos__grille { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5rem; } }
+.infos h2 { font-size: clamp(2rem, 4vw, 2.6rem); margin-bottom: 1.25rem; }
+.adresse { font-style: normal; display: grid; gap: .2rem; font-size: 1.2rem; }
+.adresse__acces { color: var(--c-doux); font-size: 1rem; margin-top: .4rem; }
+.trou { display: inline-block; padding: .6rem .9rem; border: 1.5px dashed var(--c-filet); color: var(--c-doux); border-radius: 8px; }
+
+/* Pied */
+.pied { background: var(--c-nuit); color: var(--c-papier); padding: 3rem 0 2rem; }
+.pied__haut { display: grid; gap: .75rem; padding-bottom: 2rem; border-bottom: 1px solid oklch(36% 0.012 50); }
+.pied__nom { font-family: var(--f-titre); font-size: 2rem; }
+.pied a { color: var(--c-papier); }
+.pied__credits { padding-top: 1.25rem; color: oklch(80% 0.01 70); }
+
+/* Barre mobile */
+.barre-mobile__appel { background: var(--c-terre); color: var(--c-sur-terre); }
+.barre-mobile__route { color: var(--c-encre); border: 1px solid var(--c-encre); }
+
+</style>
+</head>
+<body class="theme-ciseaux">
+<a class="sr-only" href="#contenu">Aller au contenu</a>
+
+<div class="apercu" role="region" aria-label="Information sur cette maquette">
+  <div class="apercu__in">
+    <p class="apercu__txt"><strong>Maquette d’exemple</strong>, commerce fictif</p>
+    <div class="apercu__actions"><a class="apercu__oui" href="../../#vitrines">Retour au portfolio</a></div>
+  </div>
+</div>
+
+<main id="contenu">
+<header class="tete" data-hero>
+  <div class="conteneur tete__nav">
+    <span class="tete__marque" aria-hidden="true">Atelier Margaux</span>
+    <a class="tete__lien" href="#carte">Prestations</a>
+    <a class="tete__lien" href="#infos">Horaires</a>
+  </div>
+  <div class="conteneur hero">
+    <div class="hero__texte">
+      <h1>Atelier Margaux</h1>
+      <p class="hero__phrase">Salon mixte à Colombes : coupes, couleurs et balayages, sur <span class="insecable">rendez-vous.</span></p>
+<p class="hero__signature">Spécialiste du balayage</p>      <p class="statut" data-statut hidden></p>
+      <div class="boutons ">
+<a class="bouton bouton--plein" href="tel:+33199001234"><svg class="bouton__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Appeler <span class="bouton__num">01 99 00 12 34</span></a><a class="bouton bouton--trait" href="https://www.google.com/maps/dir/?api=1&amp;destination=Rue%20Saint-Denis%2C%2092700%20Colombes"><svg class="bouton__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Itinéraire</a></div>
+    </div>
+    <figure class="hero__photo"><img class="" src="salon-1248.webp" srcset="salon-800.webp 800w, salon-1248.webp 1248w" sizes="(min-width: 56rem) 55vw, 100vw" width="1248" height="832" alt="Le salon : deux postes de coiffure avec fauteuils en cuir et miroirs ronds" fetchpriority="high"></figure>
+  </div>
+</header>
+
+<section class="carte" id="carte" aria-labelledby="t-carte">
+  <div class="conteneur carte__grille">
+    <div>
+      <h2 id="t-carte">Les prestations</h2>
+      <p class="carte__note">Prix de départ, selon la longueur et le travail demandé.</p>
+    </div>
+    <dl class="carte__liste">
+      <div class="carte__ligne">
+        <dt>Coupe femme</dt>
+        <dd class="carte__detail">Shampoing, coupe et coiffage</dd>
+<dd class="carte__prix">dès 38 €</dd>      </div>
+      <div class="carte__ligne">
+        <dt>Coupe homme</dt>
+        <dd class="carte__detail">Aux ciseaux ou à la tondeuse</dd>
+<dd class="carte__prix">dès 24 €</dd>      </div>
+      <div class="carte__ligne">
+        <dt>Coupe enfant</dt>
+        <dd class="carte__detail">Jusqu’à 12 ans</dd>
+<dd class="carte__prix">dès 16 €</dd>      </div>
+      <div class="carte__ligne">
+        <dt>Couleur</dt>
+        <dd class="carte__detail">Racines ou couleur complète</dd>
+<dd class="carte__prix">dès 45 €</dd>      </div>
+      <div class="carte__ligne">
+        <dt>Mèches et balayage</dt>
+        <dd class="carte__detail">Lumière naturelle, éclaircissement doux</dd>
+<dd class="carte__prix">dès 75 €</dd>      </div>
+      <div class="carte__ligne">
+        <dt>Brushing</dt>
+        <dd class="carte__detail">Lisse, ondulé ou volume</dd>
+<dd class="carte__prix">dès 28 €</dd>      </div>
+    </dl>
+  </div>
+</section>
+
+<section class="geste" aria-labelledby="t-rdv">
+  <div class="conteneur geste__grille">
+<figure class="geste__photo"><img class="" src="outils-1248.webp" srcset="outils-800.webp 800w, outils-1248.webp 1248w" sizes="(min-width: 56rem) 50vw, 100vw" width="1248" height="832" alt="Ciseaux, peigne et brosse ronde posés sur une tablette en marbre" loading="lazy" decoding="async"></figure>    <div class="geste__texte">
+      <h2 id="t-rdv">Prenez <span class="insecable">rendez-vous</span></h2>
+      <p>Appelez-nous : on trouve ensemble le créneau qui vous arrange.</p>
+      <div class="geste__actions">
+<a class="bouton bouton--plein" href="tel:+33199001234"><svg class="bouton__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Appeler <span class="bouton__tel">01 99 00 12 34</span></a>      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="preuve" aria-label="Avis des clients"><div class="conteneur"><div class="avis-bloc">
+<div class="avis">    <span class="avis__note">4,9</span>
+    <span class="avis__txt">sur 5, d’après 148 avis Google</span>
+</div>  <div class="avis__extraits">
+<p class="avis__exemple">Exemples : vos vrais avis Google s’afficheront ici.</p>    <blockquote class="avis__extrait"><p>«&#8239;Enfin un balayage naturel, exactement ce que je voulais. Et des conseils précieux pour l’entretien.&#8239;»</p><footer>Camille R., avis Google</footer></blockquote>
+    <blockquote class="avis__extrait"><p>«&#8239;Salon très agréable, on prend le temps de vous écouter. Je ne vais plus ailleurs.&#8239;»</p><footer>Nadia L., avis Google</footer></blockquote>
+  </div>
+</div>
+</div></section>
+
+<section class="infos" id="infos" aria-labelledby="t-horaires">
+  <div class="conteneur infos__grille">
+    <div>
+      <h2 id="t-horaires">Horaires</h2>
+<table class="horaires">
+  <caption class="sr-only">Horaires d’ouverture</caption>
+  <tbody>
+    <tr data-jour="lundi"><th scope="row">Lundi</th><td class="ferme">Fermé</td></tr>
+    <tr data-jour="mardi"><th scope="row">Mardi</th><td>9 h 30 – 19 h</td></tr>
+    <tr data-jour="mercredi"><th scope="row">Mercredi</th><td>9 h 30 – 19 h</td></tr>
+    <tr data-jour="jeudi"><th scope="row">Jeudi</th><td>9 h 30 – 20 h</td></tr>
+    <tr data-jour="vendredi"><th scope="row">Vendredi</th><td>9 h 30 – 20 h</td></tr>
+    <tr data-jour="samedi"><th scope="row">Samedi</th><td>9 h – 18 h</td></tr>
+    <tr data-jour="dimanche"><th scope="row">Dimanche</th><td class="ferme">Fermé</td></tr>
+  </tbody>
+</table>
+    </div>
+    <div>
+      <h2>Venir au salon</h2>
+      <address class="adresse">
+  <span class="adresse__rue">Rue <span class="insecable">Saint-Denis</span></span>
+  <span class="adresse__ville">92700 Colombes</span>
+<span class="adresse__acces"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M10 21l2-7 3 3v4M8 12l2-4h3l3 3"/></svg>Gare de Colombes à 4 min à pied</span></address>
+      <div class="boutons ">
+<a class="bouton bouton--plein" href="tel:+33199001234"><svg class="bouton__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Appeler <span class="bouton__num">01 99 00 12 34</span></a><a class="bouton bouton--trait" href="https://www.google.com/maps/dir/?api=1&amp;destination=Rue%20Saint-Denis%2C%2092700%20Colombes"><svg class="bouton__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Itinéraire</a></div>
+    </div>
+    <figure class="plan">
+  <a class="plan__lien" href="https://www.google.com/maps/dir/?api=1&amp;destination=Rue%20Saint-Denis%2C%2092700%20Colombes"><picture><source media="(min-width: 56rem)" srcset="plan-large.webp" width="1600" height="600"><img src="plan.webp" width="640" height="400" alt="Plan du quartier autour de Rue Saint-Denis, Colombes" loading="lazy" decoding="async"></picture><span class="plan__bouton">Ouvrir l’itinéraire</span></a>
+  <figcaption>Plan © <a href="https://www.openstreetmap.org/copyright">les contributeurs d’OpenStreetMap</a></figcaption>
+</figure>
+
+  </div>
+</section>
+</main>
+
+<footer class="pied">
+<div class="conteneur pied__haut">
+  <p class="pied__nom">Atelier Margaux</p>
+  <p>Rue <span class="insecable">Saint-Denis</span>, 92700 Colombes<br><a href="tel:+33199001234">01 99 00 12 34</a></p>
+</div>
+  <div class="conteneur pied__credits credits">
+    <p>Maquette réalisée par <a href="../../">AKIRA</a>. Commerce fictif. Images d’illustration créées pour la maquette, à remplacer par vos photos.</p>
+  </div>
+</footer>
+
+<nav class="barre-mobile" aria-label="Actions rapides">
+<a class="barre-mobile__appel" href="tel:+33199001234"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 5 5L14 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Appeler</a><a class="barre-mobile__route" href="https://www.google.com/maps/dir/?api=1&amp;destination=Rue%20Saint-Denis%2C%2092700%20Colombes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Itinéraire</a></nav>
+
+<script>
+/* La barre d'actions du bas n'apparaît qu'une fois le haut de page sorti de l'écran. */
+(function () {
+  var barre = document.querySelector(".barre-mobile"), haut = document.querySelector("[data-hero]");
+  if (!barre || !haut || !("IntersectionObserver" in window)) { if (barre) barre.classList.add("visible"); return; }
+  new IntersectionObserver(function (e) { barre.classList.toggle("visible", !e[0].isIntersecting); }, {threshold: 0}).observe(haut);
+})();
+</script>
+<script>
+/* Statut « ouvert / fermé » à l'heure de Paris ; la page reste complète sans script. */
+(function () {
+  var H = {"lundi": [], "mardi": [["09:30", "19:00"]], "mercredi": [["09:30", "19:00"]], "jeudi": [["09:30", "20:00"]], "vendredi": [["09:30", "20:00"]], "samedi": [["09:00", "18:00"]], "dimanche": []};
+  var jours = ["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
+  var p = {};
+  new Intl.DateTimeFormat("fr-FR", {timeZone: "Europe/Paris", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23"})
+    .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+  var j = jours.indexOf(p.weekday), m = (+p.hour) * 60 + (+p.minute);
+  var hm = function (s) { var a = s.split(":"); return (+a[0]) * 60 + (+a[1]); };
+  var fmt = function (s) { var a = s.split(":"); return (+a[0]) + " h" + (a[1] === "00" ? "" : " " + a[1]); };
+  var ligne = document.querySelector('.horaires tr[data-jour="' + jours[j] + '"]');
+  if (ligne) ligne.classList.add("aujourdhui");
+  var msg = null, ouvert = false;
+  /* Une plage dont la fin est avant le début (17 h – 2 h) déborde sur la nuit suivante */
+  var fin = function (pl) { var a = hm(pl[0]), b = hm(pl[1]); return b <= a ? b + 1440 : b; };
+  (H[jours[j]] || []).forEach(function (pl) { if (m >= hm(pl[0]) && m < fin(pl)) { ouvert = true; msg = "Ouvert jusqu’à " + fmt(pl[1]); } });
+  (H[jours[(j + 6) % 7]] || []).forEach(function (pl) { if (fin(pl) > 1440 && m < fin(pl) - 1440) { ouvert = true; msg = "Ouvert jusqu’à " + fmt(pl[1]); } });
+  if (!ouvert) {
+    for (var k = 0; k < 8 && !msg; k++) {
+      var jj = (j + k) % 7, pls = H[jours[jj]] || [];
+      for (var i = 0; i < pls.length; i++) {
+        if (k > 0 || hm(pls[i][0]) > m) { msg = "Ouvre " + (k === 0 ? "aujourd’hui à " : k === 1 ? "demain à " : jours[jj] + " à ") + fmt(pls[i][0]); break; }
+      }
+    }
+  }
+  document.querySelectorAll("[data-statut]").forEach(function (el) {
+    if (!msg) return;
+    el.textContent = msg; el.hidden = false; el.classList.toggle("statut--ouvert", ouvert);
+  });
+})();
+</script>
+</body>
+</html>

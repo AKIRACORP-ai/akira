@@ -1,0 +1,18 @@
+# AKIRA
+
+> Portfolio d'AKIRA (@akira.corps), basé à Paris. Vidéos, boutiques en ligne, sites et outils, fabriqués avec des IA comme équipe : AKIRA décide, les IA fabriquent, AKIRA contrôle. Mis à jour le 24 décembre 2026.
+
+Le site est une corde à linge en 3D. Chaque projet est un tissu simulé en temps réel, sans bibliothèque (WebGL2, dynamique XPBD, position réelle du soleil et de la lune à Paris). On peut attraper les tissus, souffler dessus avec le micro et dessiner sur le dernier drap.
+
+## Réalisations
+
+- [AKIRA CLIPS](https://www.youtube.com/@AKIRA_CL1PS) : chaîne de vidéos courtes en français sur GTA 6. 70 vidéos et 96 080 vues sur YouTube au 23 décembre 2026. Aussi sur [TikTok](https://www.tiktok.com/@akiraaclips) et [Instagram](https://www.instagram.com/akiracl1ps/).
+- [Film calculé par du code](https://akiracorp-ai.github.io/akira/media/trajet.mp4) : animation 3D suivant une commande de l'atelier au client, pour une marque inventée. Aucun logiciel de montage.
+- [Pain d'hier](https://h01e1i-vx.myshopify.com/) : boutique Shopify consacrée à un seul objet, un sac à pain en coton.
+- Sites de quartier, commerces fictifs : [boucherie](https://akiracorp-ai.github.io/akira/vitrines/etal/), [salon de coiffure](https://akiracorp-ai.github.io/akira/vitrines/ciseaux/), [café](https://akiracorp-ai.github.io/akira/vitrines/zinc/).
+- T-shirt Eleven All Stars 2 (France contre Angleterre, 24 mai 2026, Parc des Princes), officiel, neuf, taille M : [Vinted](https://www.vinted.fr/member/148063054), [eBay](https://www.ebay.fr/usr/akiracorp).
+- [Captures](https://akiracorp-ai.github.io/akira/media/captures.rs.txt) : outil Windows en Rust qui range chaque capture d'écran dès qu'elle est prise. 702 lignes, 370 Ko, aucune dépendance.
+
+## Contact
+
+- [Instagram @akira.corps](https://www.instagram.com/akira.corps/)
