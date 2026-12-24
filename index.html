@@ -50,6 +50,7 @@
   if (!window.WebGL2RenderingContext) return;
   var h = new Date().getHours(); r.style.backgroundColor = h > 8 && h < 17 ? '#5b9ae0' : '#0b1130';
   r.classList.add('scene');
+  window.tissuRust = fetch('js/tissu.wasm'); window.tissuRust.catch(function () {});   // demandé tout de suite, utilisé par app.js
   setTimeout(function () { if (!r.classList.contains('prete')) r.classList.remove('scene'); }, 9000);
 })(document.documentElement);
 </script>
@@ -69,7 +70,7 @@
 <div id="sommaire" class="volet" popover aria-label="Sommaire">
   <p class="volet-titre">Sur la corde</p>
   <ol class="liste">
-    <li><a href="#clips">AKIRA CLIPS, la chaîne GTA 6</a></li>
+    <li><a href="#clips">AKIRA CLIPS, la chaîne GTA 6</a></li>
     <li><a href="#films">Les films calculés par du code</a></li>
     <li><a href="#pain">Pain d’hier, la boutique</a></li>
     <li><a href="#vitrines">Les sites de quartier</a></li>
@@ -112,10 +113,10 @@
       </section>
 
       <section id="clips" class="etape droite">
-        <img class="photo" src="media/fixe-clips.webp" width="720" height="900" loading="lazy" alt="Un extrait de vidéo sur GTA 6 projeté sur un drap">
+        <img class="photo" src="media/fixe-clips.webp" width="720" height="900" loading="lazy" alt="Un extrait de vidéo sur GTA 6 projeté sur un drap">
         <div class="etiquette e-prune">
-          <h2>GTA 6, projeté sur un drap</h2>
-          <p>AKIRA CLIPS compte 70 vidéos et 96 080 vues sur YouTube au 23 décembre 2026. Montage, sous-titres et mise en ligne passent par mes propres outils.</p>
+          <h2>GTA 6, projeté sur un drap</h2>
+          <p>AKIRA CLIPS compte 70 vidéos et 96 080 vues sur YouTube au 23 décembre 2026. Montage, sous-titres et mise en ligne passent par mes propres outils.</p>
           <p class="actions"><a class="bouton" href="https://www.youtube.com/@AKIRA_CL1PS">Voir sur YouTube</a><a class="lien" href="https://www.tiktok.com/@akiraaclips">TikTok</a><a class="lien" href="https://www.instagram.com/akiracl1ps/">Instagram</a></p>
           <p class="note">Extraits de jeu : GameRiot et Lootward.</p>
         </div>
@@ -152,7 +153,7 @@
         <img class="photo" src="media/fixe-tshirt.webp" width="720" height="900" loading="lazy" alt="Le dos du t-shirt noir Eleven All Stars 2, avec la liste des joueurs">
         <div class="etiquette e-lin">
           <h2>Le t-shirt du match des créateurs</h2>
-          <p>Eleven All Stars 2, France contre Angleterre, le 24 mai 2026 au Parc des Princes. Officiel, neuf, en taille M.</p>
+          <p>Eleven All Stars 2, France contre Angleterre, le 24 mai 2026 au Parc des Princes. Officiel, neuf, en taille M.</p>
           <p class="actions"><a class="bouton" href="https://www.vinted.fr/member/148063054">Voir sur Vinted</a><a class="lien" href="https://www.ebay.fr/usr/akiracorp">eBay</a><a class="lien" href="https://www.leboncoin.fr/profile/b40e6757-8228-4ce3-8695-b6702176dec4/offers">Leboncoin</a></p>
         </div>
       </section>
@@ -160,8 +161,8 @@
       <section id="rust" class="etape gauche">
         <img class="photo" src="media/fixe-rust.webp" width="720" height="900" loading="lazy" alt="Un tissu jaune imprimé de code Rust et du nombre 702">
         <div class="etiquette e-encre">
-          <h2>702 lignes de Rust, toutes sur ce tissu</h2>
-          <p>Captures range chaque capture d’écran à la seconde où elle est prise. Le programme pèse 370 Ko et ne dépend de rien.</p>
+          <h2>702 lignes de Rust, toutes sur ce tissu</h2>
+          <p>Captures range chaque capture d’écran à la seconde où elle est prise. Le programme pèse 370 Ko et ne dépend de rien.</p>
           <p class="actions"><button type="button" class="bouton avec-scene" id="loupe" aria-pressed="false">Lire le tissu de près</button><a class="lien" href="media/captures.rs.txt">Ouvrir le code</a></p>
         </div>
       </section>
@@ -170,7 +171,7 @@
         <img class="photo" src="media/fixe-fils.webp" width="720" height="900" loading="lazy" alt="Le même tissu montré comme un filet de fils et de nœuds">
         <div class="etiquette e-petrole">
           <h2>Dessous, il n’y a que des fils</h2>
-          <p class="avec-scene">Ce tissu est un filet de <strong id="nb-fils">4 000</strong> fils, retendus <strong id="nb-pas">480</strong> fois par seconde par ton appareil. Aucune bibliothèque, tout est écrit pour cette page.</p>
+          <p class="avec-scene">Ce tissu est un filet de <strong id="nb-fils">4 000</strong> fils, retendus <strong id="nb-pas">720</strong> fois par seconde par ton appareil. Le calcul est écrit en <span id="langage">Rust</span>, l’image en WebGL, sans aucune bibliothèque.</p>
           <p class="sans-scene">Quand l’appareil le permet, chaque tissu de cette page est un filet de milliers de fils, recalculé en direct. Aucune bibliothèque, tout est écrit pour elle.</p>
           <p class="actions avec-scene"><button type="button" class="bouton" id="souffler" aria-pressed="false">Souffler dessus</button></p>
           <p class="note" id="note-souffle" role="status" hidden></p>

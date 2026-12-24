@@ -1,5 +1,5 @@
 // Chef d'orchestre : accroche les tissus, suit le défilement, le doigt, le vent et l'heure.
-import { Tissu } from './tissu.js';
+import { Tissu, installerRust, libererRust } from './tissu.js';
 import { Rendu } from './rendu.js';
 import { imprimer, ENCRES } from './imprimes.js';
 import { lumiere, aHeureDeParis, heureDeParis } from './soleil.js';
@@ -31,7 +31,8 @@ const BOIS = lineaire('#d9b98a'), CLAIR = lineaire('#f4f3f0'), SOMBRE = lineaire
 
 let rendu;
 try {
-  rendu = new Rendu($('#toile')); await rendu.pret();
+  rendu = new Rendu($('#toile'));
+  await Promise.all([rendu.pret(), installerRust(window.tissuRust ?? fetch(new URL('tissu.wasm', import.meta.url)))]);
   // réseau très lent : la page simple a déjà pris la place. On ne la retire pas sous les yeux de quelqu'un qui lit.
   if (racine.classList.contains('scene') || scrollY < 40) { racine.classList.add('scene'); demarrer(); }
 }
@@ -42,7 +43,9 @@ function demarrer() {
   const son = new Son();
 
   // ---------------------------------------------------------------- cadre
-  let L, H, large, visL, haut, corde0, etoffes = [], cotes = [], places = [], pas = 8;
+  let L, H, large, visL, haut, corde0, etoffes = [], cotes = [], places = [];
+  // en Rust, un tissu coûte huit fois moins : on s'offre une trame deux fois plus serrée et plus de petits pas
+  const fin = Tissu.enRust(); let pas = fin ? 12 : 8; if (!fin) $('#langage').textContent = 'JavaScript';
   const pasEtape = () => (piste.offsetHeight - innerHeight) / (N - 1) || 1;
   const tactile = matchMedia('(pointer: coarse)').matches;
 
@@ -60,8 +63,10 @@ function demarrer() {
   }
 
   const centre = (etape, x = 0) => etape * visL + cotes[etape] * visL + x;
+  // définie ici et non dans accrocher : là-bas, elle retiendrait en mémoire tous les anciens tissus à chaque rotation de l'écran
+  const clac = (c, tenue) => { son.pince(tenue); if (!tenue) navigator.vibrate?.(12); };
   function accrocher(garder) {
-    const anciens = etoffes;
+    const anciens = etoffes; libererRust();
     etoffes = CORDE.map((o, k) => {
       let [l, h] = large ? o.l : o.p;
       // la place réelle : entre la corde et le haut de l'étiquette sur téléphone, à côté d'elle sur grand écran
@@ -70,9 +75,9 @@ function demarrer() {
       const dx = o.x ? o.x[large ? 1 : 0] * f : 0;
       if (o.fixe) f = Math.min(f, dispo / h);                    // imprimé à proportions fixes : on réduit l'ensemble
       l *= f; h = o.fixe ? h * f : large ? Math.min(dispo, h * Math.max(f, 0.86)) : borne(h * f, 0.75, dispo);
-      const maille = large ? 0.078 : 0.054, nx = Math.max(9, Math.round(l / maille) + 1), ny = Math.max(12, Math.round(h / maille) + 1);
+      const maille = (large ? 0.078 : 0.054) * (fin ? 0.68 : 1), nx = Math.max(9, Math.round(l / maille) + 1), ny = Math.max(12, Math.round(h / maille) + 1);
       const sim = new Tissu({ nx, ny, l, h, x: centre(o.etape, dx) - l / 2, y: 0, pinces: o.pinces, mou: o.mou ?? (o.video ? 0.03 : 0.05), leger: o.leger, masse: o.leger ? 0.26 : 0.2 });
-      sim.surPince = (c, tenue) => { son.pince(tenue); if (!tenue) navigator.vibrate?.(12); };
+      sim.surPince = clac;
       const m = (o.marge ?? 0) * Math.min(l, h) * 1.4;
       let zone = [0, 0, 1, 1];
       if (o.video) { // la vidéo garde ses proportions, le reste du drap est une marge
@@ -80,9 +85,9 @@ function demarrer() {
         zone = [(l - w) / 2 / l, (h - v) / 2 / h, w / l, v / h];
       }
       const a = garder ? anciens[k] : null;
-      return { o, k, sim, gpu: rendu.preparer(sim, 4), zone, fond: lineaire(o.fond), envers: lineaire(o.envers), fil: o.fil, opaque: o.opaque ?? 0, lueur: o.lueur ?? 0, video: anciens[k]?.video, film: anciens[k]?.film, brut: anciens[k]?.brut, image: a?.image ?? (o.video ? anciens[k]?.image : null), masque: a?.masque ?? null, demande: !!a?.image || !!anciens[k]?.video, pret: 0, calme: 0 };
+      return { o, k, sim, gpu: rendu.preparer(sim, fin ? 2 : 3), zone, fond: lineaire(o.fond), envers: lineaire(o.envers), fil: o.fil, opaque: o.opaque ?? 0, lueur: o.lueur ?? 0, video: anciens[k]?.video, film: anciens[k]?.film, brut: anciens[k]?.brut, image: a?.image ?? (o.video ? anciens[k]?.image : null), masque: a?.masque ?? null, demande: !!a?.image || !!anciens[k]?.video, pret: 0, calme: 0 };
     });
-    if (anciens.length) for (const e of anciens) rendu.gl.deleteTexture(e.gpu.tex);
+    for (const e of anciens) { rendu.gl.deleteTexture(e.gpu.tex); if (!garder && e.masque) rendu.gl.deleteTexture(e.masque); }
     for (const e of etoffes) if (e.image) e.pret = 1;
   }
   /** Laisse retomber le tissu avant de le montrer, pour ne jamais le voir se mettre en place. */
@@ -231,7 +236,7 @@ function demarrer() {
     if (e.o.video) {
       const i = new Image(); i.onload = () => { if (!e.image) e.image = rendu.texture(i); e.pret = 1; }; i.src = e.o.video.replace('.mp4', '.webp'); return;
     }
-    const densite = (H / haut) * Math.min(devicePixelRatio || 1, 2) * (e.o.nom === 'rust' ? 2.2 : 1.15);
+    const densite = (H / haut) * Math.min(devicePixelRatio || 1, 2.5) * (e.o.nom === 'rust' ? 2.2 : 1.15);
     imprimer(e.o.nom, e.sim.l, e.sim.h, densite).then(({ image, masque }) => { e.image = rendu.texture(image); e.masque = masque ? rendu.texture(masque) : null; e.pret = 1; })
       .catch(x => { console.warn('imprimé', e.o.nom, x); e.pret = 1; });
   }
@@ -244,17 +249,31 @@ function demarrer() {
     const v = e.video;
     // en économie d'énergie, l'iPhone refuse la lecture automatique : l'affiche reste, et on retente au prochain toucher
     if (e.visible && v.paused && !document.hidden && !v.refus) v.play().catch(() => { v.refus = true; }); else if (!e.visible && !v.paused) v.pause();
-    if (e.visible && !v.paused && v.readyState >= 2 && v.currentTime !== e.tVideo) { e.tVideo = v.currentTime; e.film = rendu.textureVideo(v, e.film); e.image = e.film; e.brut = true; e.pret = 1; }
+    if (e.visible && !v.paused && v.readyState >= 2 && v.currentTime !== e.tVideo) { e.tVideo = v.currentTime; e.film = rendu.textureVideo(v, e.film);
+      if (!e.brut && rendu.noire(e.film, v.videoWidth, v.videoHeight)) return;                             // l'affiche reste tant qu'aucune vraie image n'est passée
+      e.image = e.film; e.brut = true; e.pret = 1; }
   }
 
   // ---------------------------------------------------------------- mesures affichées, toutes réelles
   let cadence = 60, mesureA = 0;
   function mesurer(t) {
     if (t - mesureA < 700) return; mesureA = t;
-    const f = etoffes.find(e => e.o.fil).sim.fils.a.length, nf = n => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+    const f = etoffes.find(e => e.o.fil).sim.nbFils, nf = n => n.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
     $('#nb-fils').textContent = nf(f); $('#nb-pas').textContent = nf(Math.round((cadence * pas) / 10) * 10);
     const ko = performance.getEntriesByType('resource').concat(performance.getEntriesByType('navigation')).reduce((s, r) => s + (r.encodedBodySize || 0), 0) / 1024;
     $('#mesures').textContent = `En direct : ${Math.round(cadence)} images par seconde, ${nf(Math.round(ko))} Ko chargés jusqu’ici, vidéos comprises.`;
+  }
+
+  // ---------------------------------------------------------------- netteté : on part net, on monte si l'appareil suit, on allège ce qui coûte s'il peine
+  const NIVEAUX = [0.72, 0.86, 1, ...(devicePixelRatio >= 2.5 ? [1.25] : [])]; let niveau = 2, aise = 0, plafond = NIVEAUX.length - 1;
+  function ajuster(brut) {
+    if (images < 50) return;
+    lentes = brut > 0.0235 ? lentes + 1 : Math.max(0, lentes - 2); aise = brut < 0.0185 ? aise + 1 : Math.max(0, aise - 6);
+    if (lentes > 40) {
+      lentes = aise = 0;
+      if (cout > 6 && pas > 6) pas = pas > 8 ? 8 : 6;
+      else if (cout < 14 && niveau > 0) { plafond = --niveau; rendu.echelle = NIVEAUX[niveau]; }        // ce palier était trop haut : on n'y remonte plus
+    } else if (aise > 150 && niveau < plafond) { aise = 0; rendu.echelle = NIVEAUX[++niveau]; }
   }
 
   // ---------------------------------------------------------------- boucle
@@ -265,13 +284,7 @@ function demarrer() {
     requestAnimationFrame(boucle);
     const brut = Math.min(0.1, (t - avant) / 1000); avant = t; if (brut <= 0) return;
     cadence += (1 / brut - cadence) * 0.05; images++;
-    // si l'appareil peine, on allège ce qui coûte vraiment : le calcul du tissu, ou la définition de l'image
-    if (images > 50) lentes = brut > 0.0235 ? lentes + 1 : Math.max(0, lentes - 2);
-    if (lentes > 40) {
-      lentes = 0;
-      if (cout > 6 && pas > 6) pas = 6;
-      else if (cout < 14 && rendu.echelle > 0.6) { rendu.echelle *= 0.85; rendu.cadrer(L, H, Math.min(devicePixelRatio || 1, 2), haut, corde0); }
-    }
+    ajuster(brut);
     cadrer(); majLumiere(t);
     p += (cible - p) * (calme ? 1 : 1 - Math.exp(-brut * 11)); if (Math.abs(cible - p) < 0.0004) p = cible;
     rail.style.transform = `translate3d(${-p * 100}%,0,0)`;
@@ -287,7 +300,7 @@ function demarrer() {
     reste = Math.min(reste + dt, 1 / 30);
     const demi = visL / 2 + (large ? 0.25 : 0.14), faire = []; pinces.length = 0;
     for (const e of etoffes) {
-      const d = Math.abs(e.sim.x + e.sim.l / 2 - rendu.cx) - e.sim.l / 2; e.visible = d < demi;
+      const d = Math.abs(e.sim.x + e.sim.l / 2 - rendu.cx) - e.sim.l / 2; e.visible = d < demi; e.loin = d > visL * 0.3;   // un tissu qui dépasse à peine du bord mérite moins de calcul
       if (d < demi + visL * 1.3 || (images > 240 && !e.o.video)) charger(e);
       if (e.o.video && !e.video && p > 0.03 && d < demi + visL * 0.4) chargerFilm(e);
       if (e.video) animerVideo(e);
@@ -297,7 +310,7 @@ function demarrer() {
       faire.push(e);
     }
     const debut = performance.now();
-    while (reste >= 1 / 61) { for (const e of faire) e.sim.avancer(1 / 60, pas, vent, hauteurCorde); reste = Math.max(0, reste - 1 / 60); }
+    while (reste >= 1 / 61) { for (const e of faire) e.sim.avancer(1 / 60, e.loin ? Math.max(6, pas - 4) : pas, vent, hauteurCorde); reste = Math.max(0, reste - 1 / 60); }
     cout += (performance.now() - debut - cout) * 0.05;
     for (const e of faire) for (const c of e.sim.pinces) { const k = c.i * 3, sous = (c.i + e.sim.nx) * 3, q = e.sim.p;
       if (c.tenue) pinces.push({ x: c.x, y: c.y + 0.012, z: 0, angle: borne((q[sous] - q[k]) * 3.2, -0.5, 0.5), teinte: BOIS });

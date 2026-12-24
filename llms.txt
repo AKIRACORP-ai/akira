@@ -2,7 +2,7 @@
 
 > Portfolio d'AKIRA (@akira.corps), basé à Paris. Vidéos, boutiques en ligne, sites et outils. Mis à jour le 24 décembre 2026.
 
-Le site est une corde à linge en 3D. Chaque projet est un tissu simulé en temps réel, sans bibliothèque (WebGL2, dynamique XPBD, position réelle du soleil et de la lune à Paris). On peut attraper les tissus, souffler dessus avec le micro et dessiner sur le dernier drap.
+Le site est une corde à linge en 3D. Chaque projet est un tissu simulé en temps réel, sans bibliothèque (calcul en Rust compilé en WebAssembly, image en WebGL2, dynamique XPBD, position réelle du soleil et de la lune à Paris). On peut attraper les tissus, souffler dessus avec le micro et dessiner sur le dernier drap.
 
 ## Réalisations
 

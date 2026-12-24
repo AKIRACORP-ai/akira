@@ -46,7 +46,7 @@ button { font: inherit; color: inherit; }
 .outils button:active { background: var(--color-rouge); color: var(--color-lin); }
 html:not(.scene) .avec-scene, .scene .sans-scene { display: none !important; }
 
-.volet { position: fixed; inset: calc(max(var(--space-2), env(safe-area-inset-top)) + 2.75rem + 1px) max(var(--space-3), env(safe-area-inset-right)) auto auto; width: min(21rem, calc(100% - 2 * var(--space-3))); max-height: calc(100dvh - 5rem); overflow-y: auto; margin: 0; padding: var(--space-4); border: 0; background: var(--color-lin); color: var(--color-encre); overscroll-behavior: contain; }
+.volet { position: fixed; inset: calc(max(var(--space-2), env(safe-area-inset-top)) + 2.75rem + 1px) max(var(--space-3), env(safe-area-inset-right)) auto auto; width: min(21rem, calc(100% - 2 * var(--space-3))); max-height: calc(100dvh - 5rem); overflow-y: auto; margin: 0; padding: var(--space-4); border: 2px solid var(--color-encre); background: var(--color-lin); color: var(--color-encre); overscroll-behavior: contain; }
 .volet-titre { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; line-height: 1.9; }
 .liste { list-style: none; padding: 0; margin-top: var(--space-2); }
 .liste a { display: block; padding: var(--space-2) 0; border-top: 1px solid color-mix(in oklch, var(--color-encre) 22%, transparent); text-decoration: none; font-weight: 550; }

@@ -1,7 +1,31 @@
 // Tissu : grille de points reliés par des fils (dynamique XPBD, petits pas).
 // Aucune dépendance, aucun accès au DOM : testable sous Node.
 
+// --- Le calcul lourd vit dans tissu.wasm (Rust, quatre fils à la fois). Sans lui, le même calcul existe plus bas en JavaScript.
+let rust = null;
+/** Installe le module Rust. Renvoie faux si le navigateur ne sait pas le lire : tout continue en JavaScript. */
+export async function installerRust(source) {
+  try {
+    const memory = new WebAssembly.Memory({ initial: 96, maximum: 96 }), bandes = { env: { memory } };
+    const { instance } = source instanceof Response || source instanceof Promise ? await WebAssembly.instantiateStreaming(source, bandes) : await WebAssembly.instantiate(source, bandes);
+    const base = (instance.exports.__heap_base.value + 15) & ~15;
+    rust = { ...instance.exports, memoire: memory.buffer, base, tas: base, atelier: 0 };
+    libererRust(); return true;
+  } catch { rust = null; return false; }
+}
+/** À appeler avant de recréer tous les tissus : leur mémoire est reprise d'un bloc. */
+export function libererRust() { if (rust) { rust.tas = rust.base; rust.prise = reserver(4); rust.atelier = reserver(16 * 4100); } }
+function reserver(n) { const o = rust.tas; rust.tas = (o + n * 4 + 15) & ~15; return rust.tas <= rust.memoire.byteLength ? new Float32Array(rust.memoire, o, n) : null; }
+
 export class Tissu {
+  /** La liste des fils ne sert qu'au calcul JavaScript et aux contrôles : elle n'est construite que si on la demande. */
+  get fils() { return (this.#liste ??= this.#tendre()); }
+  get nbFils() { const { nx, ny } = this; return (nx - 1) * ny + nx * (ny - 1) + 2 * (nx - 1) * (ny - 1) + (nx - 2) * ny + nx * (ny - 2); }
+  #liste = null;
+
+  /** Vrai si le calcul tourne en Rust. */
+  static enRust() { return !!rust; }
+
   /**
    * @param {{nx:number, ny:number, l:number, h:number, x:number, y:number, pinces:number[], masse?:number, souplesse?:number, mou?:number, leger?:(u:number,v:number)=>boolean}} o
    *   nx, ny : points en largeur et en hauteur ; l, h : taille en mètres ; x, y : coin haut gauche ;
@@ -15,17 +39,16 @@ export class Tissu {
     this.masse = o.masse ?? 0.19;            // kg par m²
     this.souplesse = o.souplesse ?? 1;
     const n = (this.n = nx * ny);
-    this.p = new Float32Array(n * 3);        // positions
+    // positions, vitesses, normales, vent et masses : dans la mémoire de Rust s'il est là, sinon à part
+    const blocs = rust && n <= 4096 ? [n * 3, n * 3, n * 3, n * 3, n].map(reserver) : [null];
+    this.rust = blocs.every(Boolean) ? rust : null;
+    [this.p, this.v, this.nrm, this.air, this.w] = this.rust ? blocs : [n * 3, n * 3, n * 3, n * 3, n].map(k => new Float32Array(k));
     this.q = new Float32Array(n * 3);        // positions au pas précédent
-    this.v = new Float32Array(n * 3);        // vitesses
-    this.nrm = new Float32Array(n * 3);      // normales, recalculées une fois par image
-    this.w0 = new Float32Array(n).fill(1);   // masse inverse de chaque point lâché
+    this.w0 = new Float32Array(n).fill(1);   // masse inverse de chaque point lâché ; w : la même, avec 0 pour les points tenus par une pince
     if (o.leger) for (let i = 0; i < n; i++) if (o.leger((i % nx) / (nx - 1), ((i / nx) | 0) / (ny - 1))) this.w0[i] = 6;
-    this.w = this.w0.slice();                // la même, avec 0 pour les points tenus par une pince
     this.mou = o.mou ?? 0;
     this.dx = o.l / (nx - 1);
     this.dy = o.h / (ny - 1);
-    this.fils = this.#tendre();
     this.pinces = o.pinces.map(u => ({
       i: Math.round(u * (nx - 1)), u, tenue: true, retour: 0, x: this.#serre(o.x + Math.round(u * (nx - 1)) * this.dx), y: o.y, z: 0,
     }));
@@ -103,18 +126,21 @@ export class Tissu {
    * @param {(x:number)=>number} corde hauteur de la corde à l'abscisse x
    */
   avancer(dt, pas, vent, corde) {
-    const { n, p, q, v, w, nrm } = this, { a, b, a3, b3, l2, c } = this.fils, h = dt / pas, ih2 = 1 / (h * h);
-    this.normales();
-    // vent échantillonné une fois par image et par point
-    const s = (this.air ??= new Float32Array(n * 3)), t = new Float32Array(3);
-    for (let i = 0; i < n; i++) { const k = i * 3; vent(p[k], p[k + 1], t); s[k] = t[0]; s[k + 1] = t[1]; s[k + 2] = t[2]; }
+    const { n, p, q, v, w, nrm, air: s, rust: R } = this, h = dt / pas, ih2 = 1 / (h * h);
+    if (R) R.normales(p.byteOffset, nrm.byteOffset, this.nx, this.ny); else this.normales();
+    this.#souffle(vent);
     // la corde plie sous le poids et rebondit quand on tire
     const tire = this.prise ? Math.min(0, this.prise.y - this.p[this.prise.i * 3 + 1]) : 0;
     this.corde.v += ((-this.corde.y * 190) + tire * 60 - this.corde.v * 7) * dt;
     this.corde.y = Math.max(-0.12, Math.min(0.06, this.corde.y + this.corde.v * dt));
     this.#pinces(dt, corde);
+    if (R) {
+      const d = this.prise; new Int32Array(R.memoire, R.prise.byteOffset, 1)[0] = d ? d.i : -1; if (d) { R.prise[1] = d.x; R.prise[2] = d.y; R.prise[3] = d.z; }
+      R.avancer(p.byteOffset, v.byteOffset, s.byteOffset, nrm.byteOffset, w.byteOffset, R.atelier.byteOffset, R.prise.byteOffset, this.nx, this.ny, pas, dt, this.dx, this.dy, this.souplesse, this.masse);
+      return;
+    }
 
-    const trainee = 1.15 / this.masse;       // 0,5 · densité de l'air · forme, ramené à la masse
+    const { a, b, a3, b3, l2, c } = this.fils, trainee = 1.15 / this.masse;       // 0,5 · densité de l'air · forme, ramené à la masse
     for (let e = 0; e < pas; e++) {
       for (let i = 0; i < n; i++) {
         const k = i * 3;
@@ -145,6 +171,20 @@ export class Tissu {
       for (let i = 0, k = 0; i < n; i++, k += 3) {
         v[k] = (p[k] - q[k]) * amorti; v[k + 1] = (p[k + 1] - q[k + 1]) * amorti; v[k + 2] = (p[k + 2] - q[k + 2]) * amorti;
       }
+    }
+  }
+
+  /** Le vent change lentement dans l'espace : on le calcule un point sur quatre dans chaque sens, puis on relie. */
+  #souffle(vent) {
+    const { nx, ny, p, air: s } = this, P = 4, t = (this.brise ??= new Float32Array(3));
+    for (let j = 0; ; j = Math.min(j + P, ny - 1)) {
+      for (let i = 0; ; i = Math.min(i + P, nx - 1)) {
+        const k = (j * nx + i) * 3; vent(p[k], p[k + 1], t); s[k] = t[0]; s[k + 1] = t[1]; s[k + 2] = t[2];
+        if (i) { const a = i - 1 - ((i - 1) % P), g = (j * nx + a) * 3, e = i - a; for (let m = 1; m < e; m++) for (let c = 0, u = m / e; c < 3; c++) s[g + m * 3 + c] = s[g + c] * (1 - u) + s[k + c] * u; }
+        if (i === nx - 1) break;
+      }
+      if (j) { const a = j - 1 - ((j - 1) % P), e = j - a, l = nx * 3; for (let m = 1; m < e; m++) for (let c = 0, u = m / e; c < l; c++) s[(a + m) * l + c] = s[a * l + c] * (1 - u) + s[j * l + c] * u; }
+      if (j === ny - 1) break;
     }
   }
 
