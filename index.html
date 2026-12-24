@@ -44,20 +44,26 @@
   ]
 }
 </script>
+</head>
+<body>
+<a class="saut" href="#accueil">Aller au contenu</a>
+<canvas id="toile" aria-hidden="true"></canvas>
 <script>
 (function (r) {
-  // la mise en page 3D est posée tout de suite, pour que rien ne saute ; elle est retirée si la scène ne démarre pas
-  if (!window.WebGL2RenderingContext) return;
+  // La mise en page 3D est posée avant le premier affichage, pour que rien ne saute. Sans WebGL2, ou sans vraie carte graphique
+  // (la 3D ramerait), la page simple reste. Elle revient aussi si la scène ne démarre pas en 9 secondes.
+  var g = window.WebGL2RenderingContext && document.getElementById('toile').getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: location.search.indexOf('essai') < 0 });
+  if (g && location.search.indexOf('essai') < 0) {
+    var nom = String(g.getParameter(g.RENDERER)), x = /webkit/i.test(nom) && g.getExtension('WEBGL_debug_renderer_info');
+    if (/swiftshader|llvmpipe|software|basic render/i.test(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : nom)) g = null;
+  }
+  window.sans3d = !g; if (!g) return;
   var h = new Date().getHours(); r.style.backgroundColor = h > 8 && h < 17 ? '#5b9ae0' : '#0b1130';
   r.classList.add('scene');
   window.tissuRust = fetch('js/tissu.wasm'); window.tissuRust.catch(function () {});   // demandé tout de suite, utilisé par app.js
   setTimeout(function () { if (!r.classList.contains('prete')) r.classList.remove('scene'); }, 9000);
 })(document.documentElement);
 </script>
-</head>
-<body>
-<a class="saut" href="#accueil">Aller au contenu</a>
-<canvas id="toile" aria-hidden="true"></canvas>
 
 <header class="tete">
   <a class="marque" href="#accueil">AKIRA</a>

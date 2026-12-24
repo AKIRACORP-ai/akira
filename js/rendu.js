@@ -168,7 +168,7 @@ void main(){
   vec2 fi=m*230.;float net=clamp(1.-px*230.*1.5,0.,1.);vec2 on=abs(fract(fi)-.5)*4.-1.;float ar=on.x*on.y;
   float trame=1.-net*.13*(.5+.5*ar)-.035*(h21(floor(fi*vec2(.11,1.)))-.5)*2.*clamp(1.-px*60.,0.,1.);
   // imprimé
-  vec2 uv=(vuv-uZone.xy)/uZone.zw;float dans=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+  vec2 uv=(vuv-uZone.xy)/uZone.zw;vec2 dz=min(uv,1.-uv)/max(fwidth(uv),vec2(1e-5));float dans=clamp(min(dz.x,dz.y)+.5,0.,1.);   // bord fondu sur un pixel
   vec3 im=texture(uImg,clamp(uv,0.,1.)).rgb;if(uBrut>.5)im=lineaire(im);im=mix(uFond,im,dans);
   vec3 al=mix(im,mix(uEnvers,im,.22),dos)*trame;
   // ourlet : deux épaisseurs et une piqûre
@@ -229,7 +229,7 @@ const DEBORD = 1.08, BANDES_CIEL = 9, BANDES_VILLE = 6;
 
 export class Rendu {
   constructor(toile) {
-    const gl = (this.gl = toile.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }));
+    const gl = (this.gl = toile.getContext('webgl2'));   // créé par index.html, avec ses réglages : ici on le retrouve
     if (!gl) throw new Error('WebGL2 absent');
     this.toile = toile; this.echelle = 1;
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -269,7 +269,7 @@ export class Rendu {
   #tailler(c, l, h) {
     const gl = this.gl; c.l = l; c.h = h; gl.bindTexture(gl.TEXTURE_2D, c.t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, l, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -429,7 +429,8 @@ export class Rendu {
     const gl = this.gl, { prog } = this;
     // 1. décor : une bande de plus en coulisses, puis le dernier décor complet à l'écran
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindVertexArray(this.vide); gl.activeTexture(gl.TEXTURE0);
-    do this.#avancerDecor(L, t); while (!this.decor.pret);
+    // grand saut le long de la corde : on dépasse la marge du décor. Il se prolonge en miroir, et on le refait trois fois plus vite.
+    for (let k = this.decor.pret && Math.abs(this.cx - this.decor.cam) > 4 ? 3 : 1; k > 0 || !this.decor.pret; k--) this.#avancerDecor(L, t);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.toile.width, this.toile.height); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(prog.fond.p); let u = prog.fond.u; gl.bindTexture(gl.TEXTURE_2D, this.decors[this.decor.devant].t); gl.uniform1i(u.uS, 0);
     gl.uniform2f(u.uTan, this.tan * this.aspect, this.tan); gl.uniform2f(u.uTanD, this.tan * this.aspect * DEBORD, this.tan); gl.uniform1f(u.uPiqu, this.piqu); gl.uniform1f(u.uCam, this.cx - this.decor.cam);

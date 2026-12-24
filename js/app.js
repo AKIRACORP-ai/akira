@@ -31,6 +31,7 @@ const BOIS = lineaire('#d9b98a'), CLAIR = lineaire('#f4f3f0'), SOMBRE = lineaire
 
 let rendu;
 try {
+  if (window.sans3d) throw new Error('pas de carte graphique utilisable');
   rendu = new Rendu($('#toile'));
   await Promise.all([rendu.pret(), installerRust(window.tissuRust ?? fetch(new URL('tissu.wasm', import.meta.url)))]);
   // réseau très lent : la page simple a déjà pris la place. On ne la retire pas sous les yeux de quelqu'un qui lit.
@@ -240,6 +241,7 @@ function demarrer() {
     imprimer(e.o.nom, e.sim.l, e.sim.h, densite).then(({ image, masque }) => { e.image = rendu.texture(image); e.masque = masque ? rendu.texture(masque) : null; e.pret = 1; })
       .catch(x => { console.warn('imprimé', e.o.nom, x); e.pret = 1; });
   }
+  const reseau = navigator.connection, econome = !!reseau?.saveData || /2g|3g/.test(reseau?.effectiveType ?? '');   // forfait serré : l'affiche suffit
   /** Le film lui-même n'est téléchargé que si le visiteur part vers lui : l'affiche suffit avant. */
   function chargerFilm(e) {
     const v = e.video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', src: e.o.video });
@@ -302,7 +304,7 @@ function demarrer() {
     for (const e of etoffes) {
       const d = Math.abs(e.sim.x + e.sim.l / 2 - rendu.cx) - e.sim.l / 2; e.visible = d < demi; e.loin = d > visL * 0.3;   // un tissu qui dépasse à peine du bord mérite moins de calcul
       if (d < demi + visL * 1.3 || (images > 240 && !e.o.video)) charger(e);
-      if (e.o.video && !e.video && p > 0.03 && d < demi + visL * 0.4) chargerFilm(e);
+      if (e.o.video && !e.video && !econome && p > 0.03 && d < demi + visL * 0.4) chargerFilm(e);
       if (e.video) animerVideo(e);
       if (e.o.dessin && e.image && feuille.sale) { feuille.sale = false; rendu.rafraichir(e.image, feuille.toile); }
       if (!e.visible) { if (d < demi + visL * 1.3) stabiliser(e, 1); continue; }
